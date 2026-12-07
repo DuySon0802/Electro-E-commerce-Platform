@@ -139,6 +139,29 @@ class AIServiceGatewayTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void generateJsonContentShouldRetryThenFallBackToSecondModelOn503() throws Exception {
+        HttpClient httpClient = mock(HttpClient.class);
+        HttpResponse<String> overloaded = mock(HttpResponse.class);
+        HttpResponse<String> ok = mock(HttpResponse.class);
+        when(overloaded.statusCode()).thenReturn(503);
+        when(overloaded.body()).thenReturn("{\"error\":{\"code\":503}}");
+        when(ok.statusCode()).thenReturn(200);
+        when(ok.body()).thenReturn("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"inScope\\\": true}\"}]}}]}");
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+                .thenReturn(overloaded, overloaded, ok);
+
+        AIServiceGateway gateway = new AIServiceGateway(httpClient, objectMapper, "key", "gemini-3.5-flash-lite");
+        String result = gateway.generateJsonContent("sys", List.of(new GeminiContent("user", "hi")), 0.1);
+
+        assertEquals("{\"inScope\": true}", result);
+        ArgumentCaptor<HttpRequest> captor = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(httpClient, org.mockito.Mockito.times(3)).send(captor.capture(), any(HttpResponse.BodyHandler.class));
+        assertTrue(captor.getAllValues().get(0).uri().toString().contains("gemini-3.5-flash-lite:"));
+        assertTrue(captor.getAllValues().get(2).uri().toString().contains("gemini-3.5-flash:"));
+    }
+
+    @Test
     void generateJsonContentShouldThrowWhenApiKeyMissing() {
         AIServiceGateway gateway = new AIServiceGateway(mock(HttpClient.class), objectMapper, null, null) {
             @Override

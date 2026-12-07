@@ -18,10 +18,14 @@ import java.util.Map;
 
 public class AIServiceGateway {
 
-    private static final String DEFAULT_MODEL = "gemini-3.5-flash";
+    private static final String DEFAULT_MODEL = "gemini-3.5-flash-lite";
+    /** Model dự phòng khi model chính quá tải (503/429) hoặc không khả dụng. */
+    private static final String FALLBACK_MODEL = "gemini-3.5-flash";
+    private static final int ATTEMPTS_PER_MODEL = 2;
+    private static final long RETRY_DELAY_MS = 600;
     private static final String GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(25);
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(40);
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
@@ -44,14 +48,7 @@ public class AIServiceGateway {
             List<GeminiContent> contents,
             double temperature) throws AIServiceException {
         String apiKey = resolveApiKey();
-        String model = resolveModel();
-
-        // Khóa dạng "AQ." do AI Studio cấp là khóa Gemini bình thường:
-        // luôn gọi endpoint generativelanguage và gửi khóa trong header, không đưa lên
-        // URL.
-        String endpoint = GEMINI_BASE_URL
-                + URLEncoder.encode(model, StandardCharsets.UTF_8)
-                + ":generateContent";
+        String primaryModel = resolveModel();
 
         Map<String, Object> payload = new LinkedHashMap<>();
         if (systemInstruction != null && !systemInstruction.isBlank()) {
@@ -74,8 +71,53 @@ public class AIServiceGateway {
                 "temperature", temperature,
                 "responseMimeType", "application/json"));
 
+        String requestBody;
         try {
-            String requestBody = objectMapper.writeValueAsString(payload);
+            requestBody = objectMapper.writeValueAsString(payload);
+        } catch (IOException e) {
+            throw new AIServiceException("Failed to build Gemini request", e);
+        }
+
+        List<String> models = new ArrayList<>();
+        models.add(primaryModel);
+        if (!FALLBACK_MODEL.equals(primaryModel)) {
+            models.add(FALLBACK_MODEL);
+        }
+
+        AIServiceException last = null;
+        for (String model : models) {
+            for (int attempt = 1; attempt <= ATTEMPTS_PER_MODEL; attempt++) {
+                try {
+                    return callModel(model, apiKey, requestBody);
+                } catch (RetryableException e) {
+                    last = new AIServiceException(e.getMessage(), e);
+                    System.err.println("[AIServiceGateway] model=" + model + " attempt " + attempt + "/"
+                            + ATTEMPTS_PER_MODEL + " failed: " + e.getMessage());
+                    if (e.skipRetry) {
+                        break; // model không dùng được (404): sang model dự phòng ngay
+                    }
+                    if (attempt < ATTEMPTS_PER_MODEL) {
+                        try {
+                            Thread.sleep(RETRY_DELAY_MS);
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            throw new AIServiceException("Gemini API call interrupted", ie);
+                        }
+                    }
+                }
+            }
+        }
+        throw last != null ? last : new AIServiceException("Gemini API call failed");
+    }
+
+    /** Gọi một model. Ném RetryableException với lỗi tạm thời; AIServiceException với lỗi chắc chắn (key sai, request sai). */
+    private String callModel(String model, String apiKey, String requestBody) throws AIServiceException {
+        // Khóa dạng "AQ." do AI Studio cấp là khóa Gemini bình thường:
+        // luôn gọi endpoint generativelanguage và gửi khóa trong header, không đưa lên URL.
+        String endpoint = GEMINI_BASE_URL
+                + URLEncoder.encode(model, StandardCharsets.UTF_8)
+                + ":generateContent";
+        try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
                     .timeout(REQUEST_TIMEOUT)
@@ -86,12 +128,18 @@ public class AIServiceGateway {
 
             HttpResponse<String> response = httpClient.send(request,
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            int status = response.statusCode();
+            if (status < 200 || status >= 300) {
                 System.err.println("[AIServiceGateway] Gemini API error. model=" + model
-                        + ", endpoint=" + endpoint
-                        + ", status=" + response.statusCode()
-                        + ", body=" + response.body());
-                throw new AIServiceException("Gemini API returned HTTP status " + response.statusCode());
+                        + ", status=" + status + ", body=" + response.body());
+                String msg = "Gemini API returned HTTP status " + status + " (model " + model + ")";
+                if (status == 404) {
+                    throw new RetryableException(msg, true);
+                }
+                if (status == 429 || status >= 500) {
+                    throw new RetryableException(msg, false);
+                }
+                throw new AIServiceException(msg);
             }
 
             return extractCandidateText(response.body());
@@ -99,14 +147,20 @@ public class AIServiceGateway {
             throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            System.err.println("[AIServiceGateway] Gemini API call interrupted: " + e.getMessage());
-            e.printStackTrace(System.err);
             throw new AIServiceException("Gemini API call interrupted", e);
         } catch (IOException e) {
-            System.err
-                    .println("[AIServiceGateway] IOException calling Gemini API (" + endpoint + "): " + e.getMessage());
-            e.printStackTrace(System.err);
-            throw new AIServiceException("Failed to call Gemini API", e);
+            // Gồm cả timeout: coi là lỗi tạm thời.
+            System.err.println("[AIServiceGateway] IOException calling Gemini API (model=" + model + "): " + e);
+            throw new RetryableException("Failed to call Gemini API: " + e, false);
+        }
+    }
+
+    private static class RetryableException extends AIServiceException {
+        final boolean skipRetry;
+
+        RetryableException(String message, boolean skipRetry) {
+            super(message);
+            this.skipRetry = skipRetry;
         }
     }
 
