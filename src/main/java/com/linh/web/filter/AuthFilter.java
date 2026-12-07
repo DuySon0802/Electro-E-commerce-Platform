@@ -27,6 +27,7 @@ public class AuthFilter implements Filter {
 				path.startsWith("/home") ||
 				path.startsWith("/shop") ||
 				path.startsWith("/products") ||
+				path.startsWith("/api/chatbot") ||
 				path.startsWith("/assets") ||
 				path.contains("403-page.jsp") ||
 				path.contains("404-page.jsp") ||

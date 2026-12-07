@@ -26,7 +26,7 @@ import jakarta.servlet.http.Part;
 public class AdminProductController extends BaseAdminServlet {
 
 	private final ProductService productService = new ProductService();
-	private final CloudinaryService cloudinaryService = new CloudinaryService();
+	private CloudinaryService cloudinaryService;
 
 	@Override
 	public void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
@@ -218,6 +218,9 @@ public class AdminProductController extends BaseAdminServlet {
 			String contentType = part.getContentType();
 			if (contentType == null || !contentType.toLowerCase().startsWith("image/")) {
 				throw new IOException("File không phải ảnh: " + part.getSubmittedFileName());
+			}
+			if (cloudinaryService == null) {
+				cloudinaryService = new CloudinaryService();
 			}
 			String uploadedUrl = cloudinaryService.uploadImage(part);
 			if (uploadedUrl != null && !uploadedUrl.isBlank()) {

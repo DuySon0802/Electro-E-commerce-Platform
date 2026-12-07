@@ -149,3 +149,4 @@
     })();
 </script>
 <script src="assets/js/call-api.js"></script>
+<script src="assets/js/chatbot.js"></script>

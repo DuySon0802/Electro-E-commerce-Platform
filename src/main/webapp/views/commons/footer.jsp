@@ -64,4 +64,5 @@
     <!-- /bottom footer -->
 </footer>
 <!-- /FOOTER -->
+<%@ include file="chatbot-widget.jsp" %>
 
