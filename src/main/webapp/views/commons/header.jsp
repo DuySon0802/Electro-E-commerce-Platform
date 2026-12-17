@@ -16,9 +16,9 @@
     <div id="top-header">
         <div class="container">
             <ul class="header-links pull-left">
-                <li><a href="tel:0343859905"><i class="fa fa-phone"></i> 0343 859 905</a></li>
-                <li><a href="mailto:Lduylinh318@gmail.com"><i class="fa fa-envelope-o"></i> Lduylinh318@gmail.com</a></li>
-                <li><a href="#"><i class="fa fa-map-marker"></i> Xứ sở thần tiên, Việt Nam</a></li>
+                <li><a href="tel:0867147091"><i class="fa fa-phone"></i> 0867 147 091</a></li>
+                <li><a href="mailto:vuphuong3625@gmail.com"><i class="fa fa-envelope-o"></i> vuphuong3625@gmail.com</a></li>
+                <li><a href="#"><i class="fa fa-map-marker"></i> Minh Khai, Bắc Từ Liêm, Hà Nội</a></li>
             </ul>
             <ul class="header-links pull-right">
                 <c:choose>
