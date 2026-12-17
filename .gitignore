@@ -40,3 +40,5 @@ build/
 .env
 ### Local secrets ###
 src/main/resources/application.properties
+
+.vscode/tomcat-base/

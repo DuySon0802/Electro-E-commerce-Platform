@@ -16,9 +16,9 @@
                         <h3 class="footer-title">Về Chúng Tôi</h3>
                         <p>Electro - Hệ thống lẻ thiết bị công nghệ hàng đầu với sản phẩm chất lượng và dịch vụ uy tín.</p>
                         <ul class="footer-links center">
-                            <li><a href="tel:0343859905"><i class="fa fa-phone"></i> 0343 859 905</a></li>
-                            <li><a href="mailto:Lduylinh318@gmail.com"><i class="fa fa-envelope-o"></i> Lduylinh318@gmail.com</a></li>
-                            <li><a href="#"><i class="fa fa-map-marker"></i> Xứ sở thần tiên, Việt Nam</a></li>
+                            <li><a href="tel:0867147091"><i class="fa fa-phone"></i> 0867 147 091</a></li>
+                            <li><a href="mailto:vuphuong3625@gmail.com"><i class="fa fa-envelope-o"></i> vuphuong3625@gmail.com</a></li>
+                            <li><a href="#"><i class="fa fa-map-marker"></i> Minh Khai, Bắc Từ Liêm, Hà Nội</a></li>
                         </ul>
                     </div>
                 </div>

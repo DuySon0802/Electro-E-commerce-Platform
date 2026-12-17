@@ -22,6 +22,12 @@ public class AuthFilter implements Filter {
 		String contextPath = req.getContextPath();
 		String path = uri.substring(contextPath.length());
 
+		// Truy cập gốc (http://localhost:8080/) -> vào trang chủ thay vì trang đăng nhập
+		if (path.isEmpty() || path.equals("/")) {
+			res.sendRedirect(contextPath + "/home");
+			return;
+		}
+
 		boolean isPublicPage = path.startsWith("/login") ||
 				path.startsWith("/register") ||
 				path.startsWith("/home") ||
