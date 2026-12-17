@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 public class OrderService {
+    private static final int TRANSACTION_CODE_MAX_LENGTH = 50;
     private final OrderRepository orderRepository = new OrderRepository();
     private final CartService cartService = new CartService();
 
@@ -137,7 +138,9 @@ public class OrderService {
                 .status(status)
                 .recipientName(recipientName.trim())
                 .phone(phone.trim())
-                .address(appendPaymentSummary(address.trim(), normalizedPayment, paymentResult.transactionId()))
+                .address(address.trim())
+                .paymentMethod(normalizedPayment)
+                .transactionCode(blankToNull(paymentResult.transactionId()))
                 .build();
 
         Order createdOrder = orderRepository.create(order, orderItems);
@@ -250,28 +253,17 @@ public class OrderService {
         if (request == null || isBlank(request.bankTransferContent())) {
             return new PaymentResult(false, CheckoutStatus.INVALID_INPUT, "Vui lòng xác nhận thông tin chuyển khoản.", null);
         }
+        // transaction_code là VARCHAR(50): chặn nội dung quá dài thay vì để DB báo lỗi khi INSERT
+        if (request.bankTransferContent().trim().length() > TRANSACTION_CODE_MAX_LENGTH) {
+            return new PaymentResult(false, CheckoutStatus.INVALID_INPUT, "Nội dung chuyển khoản không hợp lệ.", null);
+        }
         return new PaymentResult(false, CheckoutStatus.SUCCESS,
                 "Đơn hàng chuyển khoản đã được ghi nhận và đang chờ đối soát.",
                 request.bankTransferContent().trim());
     }
 
-    private String appendPaymentSummary(String address, String method, String transactionId) {
-        String label = switch (method) {
-            case "MOCK_CARD" -> "Thẻ thanh toán";
-            case "BANK_TRANSFER" -> "Chuyển khoản ngân hàng";
-            case "COD" -> "Thanh toán khi nhận hàng";
-            default -> method;
-        };
-        StringBuilder summary = new StringBuilder(address);
-        summary.append(" | Thanh toán: ").append(label);
-        if (transactionId != null && !transactionId.isBlank()) {
-            if ("BANK_TRANSFER".equals(method)) {
-                summary.append(" | Nội dung CK: ").append(transactionId);
-            } else {
-                summary.append(" | Mã GD: ").append(transactionId);
-            }
-        }
-        return summary.toString();
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private String buildTransactionId(String prefix, double amount) {

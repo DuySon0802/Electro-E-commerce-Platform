@@ -159,6 +159,7 @@
                                 <div class="order-detail-header">
                                     <h3>Đơn hàng #${selectedOrder.id}</h3>
                                     <p><i class="fa fa-map-marker" style="color:#D10024;margin-right:4px;"></i>${fn:escapeXml(selectedOrder.address)}</p>
+                                    <p><i class="fa fa-credit-card" style="color:#D10024;margin-right:4px;"></i>${fn:escapeXml(selectedOrder.paymentMethodLabel)}<c:if test="${not empty selectedOrder.transactionCode}"> · ${selectedOrder.paymentMethod == 'BANK_TRANSFER' ? 'Nội dung CK' : 'Mã GD'}: <strong>${fn:escapeXml(selectedOrder.transactionCode)}</strong></c:if></p>
                                 </div>
 
                                 <%-- Timeline --%>
