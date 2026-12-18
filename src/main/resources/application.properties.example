@@ -1,3 +1,10 @@
+# Copy file nay thanh application.properties (da bi gitignore) va dien gia tri that cua ban.
 
+# Chatbot AI (Gemini)
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.5-flash
+
+# Database (MySQL). Neu bo trong se dung: localhost:3306, user root, mat khau rong
+DB_URL=jdbc:mysql://localhost:3306/cellphoneS?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+DB_USER=root
+DB_PASSWORD=
