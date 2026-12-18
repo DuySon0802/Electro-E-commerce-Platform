@@ -162,6 +162,32 @@ class AIServiceGatewayTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void generateJsonContentShouldSendResponseSchemaWhenProvided() throws Exception {
+        HttpClient httpClient = mock(HttpClient.class);
+        HttpResponse<String> ok = mock(HttpResponse.class);
+        when(ok.statusCode()).thenReturn(200);
+        when(ok.body()).thenReturn("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"a\\\":1}\"}]}}]}");
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(ok);
+
+        AIServiceGateway gateway = new AIServiceGateway(httpClient, objectMapper, "key", "gemini-3.5-flash");
+        gateway.generateJsonContent("sys", List.of(new GeminiContent("user", "hi")), 0.1,
+                ChatbotService.INTENT_RESPONSE_SCHEMA);
+        gateway.generateJsonContent("sys", List.of(new GeminiContent("user", "hi")), 0.1);
+
+        ArgumentCaptor<HttpRequest> captor = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(httpClient, times(2)).send(captor.capture(), any(HttpResponse.BodyHandler.class));
+        JsonNode withSchema = objectMapper.readTree(readRequestBody(captor.getAllValues().get(0)));
+        JsonNode schema = withSchema.path("generationConfig").path("responseSchema");
+        assertEquals("OBJECT", schema.path("type").asText());
+        assertEquals("ARRAY", schema.path("properties").path("keywords").path("type").asText());
+        assertEquals("application/json", withSchema.path("generationConfig").path("responseMimeType").asText());
+
+        JsonNode withoutSchema = objectMapper.readTree(readRequestBody(captor.getAllValues().get(1)));
+        assertTrue(withoutSchema.path("generationConfig").path("responseSchema").isMissingNode());
+    }
+
+    @Test
     void generateJsonContentShouldThrowWhenApiKeyMissing() {
         AIServiceGateway gateway = new AIServiceGateway(mock(HttpClient.class), objectMapper, null, null) {
             @Override

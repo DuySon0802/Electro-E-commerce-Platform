@@ -35,6 +35,14 @@ public class ChatbotProductRepository {
             "KHAC", List.of("khac", "khác")
     );
 
+    /**
+     * Tiền tố tên phụ kiện (có dấu cách ở cuối để không khớp nhầm như "OPPO" với "ốp" khi collation bỏ dấu).
+     * Dữ liệu hiện có ốp lưng/cáp... nằm trong danh mục điện thoại nên cần đẩy xuống khi khách hỏi thiết bị.
+     */
+    static final List<String> ACCESSORY_NAME_PREFIXES = List.of(
+            "ốp lưng ", "ốp ", "bao da ", "miếng dán ", "dán màn hình ", "kính cường lực ", "cáp ",
+            "củ sạc ", "sạc ", "adapter ", "giá đỡ ", "dây đeo ", "bút ", "túi ", "balo ");
+
     @Getter
     @Builder
     @NoArgsConstructor
@@ -82,7 +90,7 @@ public class ChatbotProductRepository {
         appendBrandFilter(sql, params, criteria.getBrand());
         appendPriceAndPromotionFilters(sql, params, criteria);
         appendKeywordFilter(sql, params, keywords, matchAllKeywords);
-        appendOrderByClause(sql, criteria.getSortBy());
+        appendOrderByClause(sql, params, criteria.getSortBy(), keywords, criteria.getCategory());
 
         sql.append(" LIMIT ?");
         params.add(limit);
@@ -177,14 +185,78 @@ public class ChatbotProductRepository {
         sql.append(")");
     }
 
-    private void appendOrderByClause(StringBuilder sql, String sortBy) {
+    /**
+     * Thứ tự ưu tiên: (1) từ khóa nằm trong TÊN sản phẩm trước khớp ở mô tả; (2) với danh mục thiết bị,
+     * đẩy phụ kiện bị xếp nhầm danh mục (ốp lưng, cáp, sạc...) xuống cuối; (3) tiêu chí sắp xếp khách yêu cầu.
+     */
+    private void appendOrderByClause(StringBuilder sql,
+                                     List<Object> params,
+                                     String sortBy,
+                                     List<String> keywords,
+                                     String rawCategory) {
+        List<String> orderParts = new ArrayList<>();
+        if (!keywords.isEmpty()) {
+            StringBuilder nameMatch = new StringBuilder("CASE WHEN ");
+            for (int i = 0; i < keywords.size(); i++) {
+                if (i > 0) {
+                    nameMatch.append(" OR ");
+                }
+                nameMatch.append("LOWER(COALESCE(p.name, '')) LIKE ? ESCAPE '!'");
+                params.add("%" + escapeLike(keywords.get(i)) + "%");
+            }
+            nameMatch.append(" THEN 0 ELSE 1 END");
+            orderParts.add(nameMatch.toString());
+        }
+        if (isDeviceCategory(rawCategory)) {
+            StringBuilder accessoryLast = new StringBuilder("CASE WHEN ");
+            for (int i = 0; i < ACCESSORY_NAME_PREFIXES.size(); i++) {
+                if (i > 0) {
+                    accessoryLast.append(" OR ");
+                }
+                accessoryLast.append("LOWER(COALESCE(p.name, '')) LIKE ?");
+                params.add(ACCESSORY_NAME_PREFIXES.get(i) + "%");
+            }
+            accessoryLast.append(" THEN 1 ELSE 0 END");
+            orderParts.add(accessoryLast.toString());
+        }
+
         String normalized = sortBy == null ? "" : sortBy.trim().toLowerCase(Locale.ROOT);
         switch (normalized) {
-            case "price_asc" -> sql.append(" ORDER BY ").append(EFFECTIVE_PRICE_EXPR).append(" ASC, p.created_at DESC");
-            case "price_desc" -> sql.append(" ORDER BY ").append(EFFECTIVE_PRICE_EXPR).append(" DESC, p.created_at DESC");
-            case "promotion_desc" -> sql.append(" ORDER BY COALESCE(p.promotion, 0) DESC, p.created_at DESC");
-            default -> sql.append(" ORDER BY COALESCE(p.promotion, 0) DESC, p.created_at DESC, p.id DESC");
+            case "price_asc" -> orderParts.add(EFFECTIVE_PRICE_EXPR + " ASC, p.created_at DESC");
+            case "price_desc" -> orderParts.add(EFFECTIVE_PRICE_EXPR + " DESC, p.created_at DESC");
+            case "promotion_desc" -> orderParts.add("COALESCE(p.promotion, 0) DESC, p.created_at DESC");
+            default -> orderParts.add("COALESCE(p.promotion, 0) DESC, p.created_at DESC, p.id DESC");
         }
+        sql.append(" ORDER BY ").append(String.join(", ", orderParts));
+    }
+
+    /** Tên sản phẩm có phải phụ kiện (ốp lưng, cáp, sạc...) không, dựa trên tiền tố tên. */
+    public static boolean looksLikeAccessory(String productName) {
+        if (productName == null) {
+            return false;
+        }
+        String lower = productName.trim().toLowerCase(Locale.ROOT) + " ";
+        for (String prefix : ACCESSORY_NAME_PREFIXES) {
+            if (lower.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean isAccessoryCategory(String rawCategory) {
+        return rawCategory != null && !rawCategory.isBlank()
+                && resolveCategoryCandidates(rawCategory).equals(CATEGORY_ALIASES.get("PHU_KIEN"));
+    }
+
+    public static boolean isDeviceCategory(String rawCategory) {
+        if (rawCategory == null || rawCategory.isBlank()) {
+            return false;
+        }
+        List<String> candidates = resolveCategoryCandidates(rawCategory);
+        return candidates.equals(CATEGORY_ALIASES.get("DIEN_THOAI"))
+                || candidates.equals(CATEGORY_ALIASES.get("LAPTOP"))
+                || candidates.equals(CATEGORY_ALIASES.get("TABLET"));
     }
 
     private ChatbotProductItem mapRow(ResultSet resultSet) throws SQLException {
