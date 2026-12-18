@@ -24,6 +24,7 @@ public class OrderService {
         SUCCESS,
         EMPTY_CART,
         INVALID_INPUT,
+        OUT_OF_STOCK,
         PAYMENT_FAILED,
         PAYMENT_DECLINED,
         PAYMENT_REQUIRES_RETRY,
@@ -118,6 +119,13 @@ public class OrderService {
 
             double price = cartItem.getProduct().getPrice();
             long quantity = cartItem.getQuantity();
+
+            // BUG-02: kiểm tra tồn kho lần nữa lúc tạo đơn (sản phẩm có thể hết hàng sau khi đã nằm trong giỏ)
+            Long stock = cartItem.getProduct().getQuantity();
+            if (stock == null || stock <= 0 || quantity > stock) {
+                return new CheckoutResult(CheckoutStatus.OUT_OF_STOCK, null,
+                        CartService.OUT_OF_STOCK_MESSAGE + ": " + cartItem.getProduct().getName(), null);
+            }
             totalPrice += price * quantity;
             orderItems.add(OrderItem.builder()
                     .productId(cartItem.getProduct().getId())

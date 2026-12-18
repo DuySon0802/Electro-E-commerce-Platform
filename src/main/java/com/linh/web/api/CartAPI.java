@@ -100,6 +100,9 @@ public class CartAPI extends HttpServlet {
 			session.setAttribute("cart", cart);
 			out.write("{\"message\":\"Added to cart\"}");
 
+		} catch (CartService.OutOfStockException e) {
+			response.setStatus(HttpServletResponse.SC_CONFLICT);
+			out.write("{\"error\":\"" + CartService.OUT_OF_STOCK_MESSAGE + "\"}");
 		} catch (NumberFormatException e) {
 			response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 			out.write("{\"error\":\"Invalid method argument\"}");
@@ -154,6 +157,9 @@ public class CartAPI extends HttpServlet {
 			session.setAttribute("cart", cart);
 			response.setStatus(HttpServletResponse.SC_OK);
 			out.write("{\"message\":\"Updated cart\",\"quantity\":" + qty + "}");
+		} catch (CartService.OutOfStockException e) {
+			response.setStatus(HttpServletResponse.SC_CONFLICT);
+			out.write("{\"error\":\"" + CartService.OUT_OF_STOCK_MESSAGE + "\"}");
 		} catch (NumberFormatException e) {
 			response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 			out.write("{\"error\":\"Invalid method argument\"}");

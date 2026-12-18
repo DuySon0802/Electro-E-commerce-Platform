@@ -37,6 +37,21 @@ public class ProductService {
     }
 
 
+    /**
+     * Danh sách hãng cho form thêm/sửa sản phẩm, lấy từ database (key = value = tên hãng đúng như lưu trong DB).
+     * Nếu hãng hiện tại của sản phẩm chưa có trong danh sách thì thêm vào để ô Hãng luôn chọn được.
+     */
+    public java.util.Map<String, String> getBrandOptions(String currentBrand) {
+        java.util.Map<String, String> brands = new java.util.LinkedHashMap<>();
+        for (String brand : productRepository.findDistinctBrands()) {
+            brands.put(brand, brand);
+        }
+        if (currentBrand != null && !currentBrand.isBlank() && !brands.containsKey(currentBrand)) {
+            brands.put(currentBrand, currentBrand);
+        }
+        return brands;
+    }
+
     public List<ProductResponse> getAllProducts() {
 
         List<Product> products = productRepository.findAll();

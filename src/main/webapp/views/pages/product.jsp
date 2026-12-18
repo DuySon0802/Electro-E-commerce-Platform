@@ -168,9 +168,19 @@
                             </div>
                         </div>
                         <!-- Tìm trực tiếp bằng ID vừa gán -->
-                        <button class="add-to-cart-btn" onclick="addToCart(${product.id}, parseInt(document.getElementById('qty-${product.id}').value))">
-                            <i class="fa fa-shopping-cart"></i>thêm vào giỏ
-                        </button>
+                        <c:choose>
+                            <c:when test="${product.quantity != null && product.quantity > 0}">
+                                <button class="add-to-cart-btn" onclick="addToCart(${product.id}, parseInt(document.getElementById('qty-${product.id}').value))">
+                                    <i class="fa fa-shopping-cart"></i>thêm vào giỏ
+                                </button>
+                            </c:when>
+                            <c:otherwise>
+                                <button class="add-to-cart-btn out-of-stock-btn" disabled
+                                        style="opacity:.6;cursor:not-allowed;background:#999;border-color:#999;">
+                                    <i class="fa fa-ban"></i> Hết hàng
+                                </button>
+                            </c:otherwise>
+                        </c:choose>
                     </div>
 
                     <c:set var="isWishlisted" value="false"/>
