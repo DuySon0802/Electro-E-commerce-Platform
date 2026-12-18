@@ -75,25 +75,6 @@ public final class ReportFormatUtils {
         return "Còn hàng";
     }
 
-    public static String paymentMethodFromAddress(String address) {
-        if (address == null || address.isBlank()) {
-            return "Không xác định";
-        }
-
-        String marker = "Thanh toán:";
-        int markerIndex = address.indexOf(marker);
-        if (markerIndex < 0) {
-            return "Không xác định";
-        }
-
-        String value = address.substring(markerIndex + marker.length()).trim();
-        int separatorIndex = value.indexOf('|');
-        if (separatorIndex >= 0) {
-            value = value.substring(0, separatorIndex).trim();
-        }
-        return value.isBlank() ? "Không xác định" : value;
-    }
-
     public static String formatCurrency(Double value) {
         NumberFormat formatter = NumberFormat.getCurrencyInstance(VIETNAM_LOCALE);
         return formatter.format(value == null ? 0D : value);

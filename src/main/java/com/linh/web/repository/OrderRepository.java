@@ -24,7 +24,7 @@ public class OrderRepository {
 			return null;
 		}
 
-		String orderSql = "INSERT INTO orders (user_id, total_price, status, recipient_name, phone, address) VALUES (?, ?, ?, ?, ?, ?)";
+		String orderSql = "INSERT INTO orders (user_id, total_price, status, recipient_name, phone, address, payment_method, transaction_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 		String itemSql = "INSERT INTO order_items (order_id, product_id, price, quantity) VALUES (?, ?, ?, ?)";
 		String clearCartSql = buildSelectedCartDeleteSql(items.size());
 
@@ -40,6 +40,8 @@ public class OrderRepository {
 				orderStatement.setString(4, order.getRecipientName());
 				orderStatement.setString(5, order.getPhone());
 				orderStatement.setString(6, order.getAddress());
+				orderStatement.setString(7, order.getPaymentMethod() == null ? "COD" : order.getPaymentMethod());
+				orderStatement.setString(8, order.getTransactionCode());
 
 				if (orderStatement.executeUpdate() == 0) {
 					connection.rollback();
@@ -225,6 +227,7 @@ public class OrderRepository {
 					     OR o.recipient_name LIKE ?
 					     OR o.phone LIKE ?
 					     OR o.address LIKE ?
+					     OR o.transaction_code LIKE ?
 					     OR EXISTS (
 					         SELECT 1
 					         FROM order_items oi
@@ -233,6 +236,7 @@ public class OrderRepository {
 					     ))
 					""");
 			String like = "%" + keyword + "%";
+			params.add(like);
 			params.add(like);
 			params.add(like);
 			params.add(like);
@@ -405,6 +409,8 @@ public class OrderRepository {
 				.recipientName(resultSet.getString("recipient_name"))
 				.phone(resultSet.getString("phone"))
 				.address(resultSet.getString("address"))
+				.paymentMethod(resultSet.getString("payment_method"))
+				.transactionCode(resultSet.getString("transaction_code"))
 				.createdAt(resultSet.getTimestamp("created_at"))
 				.build();
 	}

@@ -56,7 +56,9 @@ class BusinessCriticalFlowsIT {
         assertEquals("PENDING", orderCaptor.getValue().getStatus());
         assertEquals(12_600_000D, orderCaptor.getValue().getTotalPrice());
         assertEquals(2, itemsCaptor.getValue().size());
-        assertTrue(orderCaptor.getValue().getAddress().contains("Thanh toán khi nhận hàng"));
+        assertEquals("Ha Noi", orderCaptor.getValue().getAddress());
+        assertEquals("COD", orderCaptor.getValue().getPaymentMethod());
+        assertNull(orderCaptor.getValue().getTransactionCode());
     }
 
     @Test
@@ -87,8 +89,90 @@ class BusinessCriticalFlowsIT {
         ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
         verify(orderRepository).create(orderCaptor.capture(), anyList());
         assertEquals("PAID", orderCaptor.getValue().getStatus());
-        assertTrue(orderCaptor.getValue().getAddress().contains("Thẻ thanh toán"));
-        assertTrue(orderCaptor.getValue().getAddress().contains("Mã GD"));
+        assertEquals("Da Nang", orderCaptor.getValue().getAddress());
+        assertEquals("MOCK_CARD", orderCaptor.getValue().getPaymentMethod());
+        assertEquals(result.transactionId(), orderCaptor.getValue().getTransactionCode());
+    }
+
+    @Test
+    void checkoutBankTransferShouldSavePendingOrderWithTransferContentAsTransactionCode() throws Exception {
+        OrderRepository orderRepository = mock(OrderRepository.class);
+        CartService cartService = mock(CartService.class);
+        OrderService orderService = orderService(orderRepository, cartService);
+
+        when(cartService.getCartItems(21L)).thenReturn(List.of(cartItem(4L, "Tablet", 5_000_000D, 1L)));
+        when(orderRepository.create(any(Order.class), anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        OrderService.CheckoutResult result = orderService.checkout(
+                21L,
+                "Pham Van D",
+                "0933333333",
+                "Hue",
+                new OrderService.PaymentRequest("BANK_TRANSFER", null, null, null, null, "  ELECTRO 21 12345678  "),
+                Set.of()
+        );
+
+        assertEquals(OrderService.CheckoutStatus.SUCCESS, result.status());
+
+        ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository).create(orderCaptor.capture(), anyList());
+        Order saved = orderCaptor.getValue();
+        assertEquals("PENDING", saved.getStatus());
+        assertEquals("Hue", saved.getAddress());
+        assertEquals("BANK_TRANSFER", saved.getPaymentMethod());
+        assertEquals("ELECTRO 21 12345678", saved.getTransactionCode());
+        assertEquals("Chuyển khoản ngân hàng", saved.getPaymentMethodLabel());
+    }
+
+    @Test
+    void checkoutBankTransferShouldRejectContentLongerThanTransactionCodeColumn() throws Exception {
+        OrderRepository orderRepository = mock(OrderRepository.class);
+        CartService cartService = mock(CartService.class);
+        OrderService orderService = orderService(orderRepository, cartService);
+
+        when(cartService.getCartItems(22L)).thenReturn(List.of(cartItem(4L, "Tablet", 5_000_000D, 1L)));
+
+        OrderService.CheckoutResult result = orderService.checkout(
+                22L,
+                "Pham Van E",
+                "0944444444",
+                "Hue",
+                new OrderService.PaymentRequest("BANK_TRANSFER", null, null, null, null, "X".repeat(51)),
+                Set.of()
+        );
+
+        assertEquals(OrderService.CheckoutStatus.INVALID_INPUT, result.status());
+        verify(orderRepository, never()).create(any(Order.class), anyList());
+    }
+
+    @Test
+    void checkoutDeclinedCardShouldNotSaveOrder() throws Exception {
+        OrderRepository orderRepository = mock(OrderRepository.class);
+        CartService cartService = mock(CartService.class);
+        OrderService orderService = orderService(orderRepository, cartService);
+
+        when(cartService.getCartItems(23L)).thenReturn(List.of(cartItem(3L, "Phone", 9_000_000D, 1L)));
+
+        OrderService.CheckoutResult result = orderService.checkout(
+                23L,
+                "Vo Thi F",
+                "0955555555",
+                "Hue",
+                new OrderService.PaymentRequest("MOCK_CARD", "VO THI F", "4000000000000002", "12/99", "123", null),
+                Set.of()
+        );
+
+        assertEquals(OrderService.CheckoutStatus.PAYMENT_DECLINED, result.status());
+        verify(orderRepository, never()).create(any(Order.class), anyList());
+    }
+
+    @Test
+    void paymentMethodLabelShouldHandleKnownUnknownAndMissingValues() {
+        assertEquals("Thanh toán khi nhận hàng", Order.paymentMethodLabel("COD"));
+        assertEquals("Thẻ thanh toán", Order.paymentMethodLabel("mock_card"));
+        assertEquals("Chuyển khoản ngân hàng", Order.paymentMethodLabel("BANK_TRANSFER"));
+        assertEquals("Không xác định", Order.paymentMethodLabel(null));
+        assertEquals("PAYPAL", Order.paymentMethodLabel("PAYPAL"));
     }
 
     @Test
