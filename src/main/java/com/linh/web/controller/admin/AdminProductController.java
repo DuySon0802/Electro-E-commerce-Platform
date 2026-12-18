@@ -85,8 +85,10 @@ public class AdminProductController extends BaseAdminServlet {
 
 	private void loadProductForm(HttpServletRequest request) {
 		Long id = parseLong(request.getParameter("id"));
+		String currentBrand = null;
 		if (id != null) {
 			Product product = productService.getAdminProductModelById(id);
+			currentBrand = product == null ? null : product.getBrand();
 			request.setAttribute("productForm", product);
 			request.setAttribute("productImages", productService.getProductImages(id));
 			request.setAttribute("editMode", product != null);
@@ -94,7 +96,8 @@ public class AdminProductController extends BaseAdminServlet {
 			request.setAttribute("editMode", false);
 		}
 		request.setAttribute("categories", Category.getAlls());
-		request.setAttribute("brands", Brand.getAlls());
+		// BUG-03: hãng lấy từ database thay cho enum viết cứng
+		request.setAttribute("brands", productService.getBrandOptions(currentBrand));
 		FlashUtils.consume(request, "error", "productForm");
 	}
 

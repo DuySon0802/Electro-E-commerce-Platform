@@ -225,6 +225,25 @@ public class ProductRepository {
 		return findManyBySql(sql, statement -> statement.setInt(1, normalizedLimit));
 	}
 
+	/**
+	 * Danh sách hãng đang có trong bảng products (kể cả sản phẩm đã xóa mềm, để form
+	 * sửa vẫn chọn được đúng hãng của sản phẩm đó).
+	 */
+	public List<String> findDistinctBrands() {
+		String sql = "SELECT DISTINCT brand FROM products WHERE brand IS NOT NULL AND TRIM(brand) <> '' ORDER BY brand";
+		List<String> brands = new ArrayList<>();
+		try (Connection connection = JDBCUtils.getConnection();
+				PreparedStatement statement = connection.prepareStatement(sql);
+				ResultSet resultSet = statement.executeQuery()) {
+			while (resultSet.next()) {
+				brands.add(resultSet.getString("brand"));
+			}
+		} catch (SQLException e) {
+			throw new RuntimeException(e);
+		}
+		return brands;
+	}
+
 	public Product save(Product product) {
 		if (product == null || product.getName() == null || product.getName().trim().isEmpty()) {
 			return null;
