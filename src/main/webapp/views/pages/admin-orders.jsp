@@ -118,6 +118,12 @@
                         <td>
                             <div class="fw-semibold">${fn:escapeXml(order.recipientName)}</div>
                             <small class="text-secondary">${fn:escapeXml(order.address)}</small>
+                            <div class="small mt-1">
+                                <span class="badge bg-light text-dark border">${fn:escapeXml(order.paymentMethodLabel)}</span>
+                                <c:if test="${not empty order.transactionCode}">
+                                    <span class="text-secondary">${order.paymentMethod == 'BANK_TRANSFER' ? 'Nội dung CK' : 'Mã GD'}: ${fn:escapeXml(order.transactionCode)}</span>
+                                </c:if>
+                            </div>
                         </td>
                         <td>${fn:escapeXml(order.phone)}</td>
                         <td>

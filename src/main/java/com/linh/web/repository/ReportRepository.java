@@ -5,6 +5,7 @@ import com.linh.web.dto.response.InventoryReportRowResponse;
 import com.linh.web.dto.response.OrderReportRowResponse;
 import com.linh.web.dto.response.ProductSalesReportRowResponse;
 import com.linh.web.dto.response.RevenueReportRowResponse;
+import com.linh.web.model.Order;
 import com.linh.web.util.JDBCUtils;
 import com.linh.web.util.ReportFormatUtils;
 
@@ -64,7 +65,7 @@ public class ReportRepository {
                        o.created_at,
                        o.total_price,
                        o.status,
-                       o.address,
+                       o.payment_method,
                        o.recipient_name,
                        u.username,
                        u.first_name,
@@ -91,7 +92,7 @@ public class ReportRepository {
                             .totalAmount(resultSet.getDouble("total_price"))
                             .status(status)
                             .statusLabel(ReportFormatUtils.statusLabel(status))
-                            .paymentMethod(ReportFormatUtils.paymentMethodFromAddress(resultSet.getString("address")))
+                            .paymentMethod(Order.paymentMethodLabel(resultSet.getString("payment_method")))
                             .build());
                 }
             }

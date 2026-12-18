@@ -45,7 +45,7 @@ public class DashboardRepository {
 
     public List<Order> findRecentOrders(int limit) {
         List<Order> orders = new ArrayList<>();
-        String sql = "SELECT id, user_id, recipient_name, phone, total_price, status, address, created_at FROM orders ORDER BY created_at DESC LIMIT ?";
+        String sql = "SELECT id, user_id, recipient_name, phone, total_price, status, address, payment_method, transaction_code, created_at FROM orders ORDER BY created_at DESC LIMIT ?";
 
         try (Connection connection = JDBCUtils.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -60,6 +60,8 @@ public class DashboardRepository {
                             .totalPrice(resultSet.getDouble("total_price"))
                             .status(resultSet.getString("status"))
                             .address(resultSet.getString("address"))
+                            .paymentMethod(resultSet.getString("payment_method"))
+                            .transactionCode(resultSet.getString("transaction_code"))
                             .createdAt(resultSet.getTimestamp("created_at"))
                             .build());
                 }
