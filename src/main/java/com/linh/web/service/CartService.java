@@ -14,6 +14,15 @@ import com.linh.web.repository.ProductRepository;
 
 public class CartService {
 
+	public static final String OUT_OF_STOCK_MESSAGE = "Sản phẩm đã hết hàng";
+
+	/** Ném ra khi sản phẩm hết hàng hoặc số lượng yêu cầu vượt tồn kho. */
+	public static class OutOfStockException extends RuntimeException {
+		public OutOfStockException() {
+			super(OUT_OF_STOCK_MESSAGE);
+		}
+	}
+
 	private final CartRepository cartRepository = new CartRepository();
 	private final ProductService productService = new ProductService();
 	private final CartItemRepository cartItemRepository = new CartItemRepository();
@@ -73,14 +82,30 @@ public class CartService {
 			return false;
 		}
 
+		long requested = qty == null ? 1 : qty;
+		long stock = product.getQuantity() == null ? 0L : product.getQuantity();
+		// BUG-02: sản phẩm hết hàng (tồn kho = 0) không được vào giỏ
+		if (stock <= 0) {
+			throw new OutOfStockException();
+		}
+
 		List<CartItem> cartItems = cartRepository.findItemsByUserId(id);
 		for (CartItem cartItem : cartItems) {
 			if (cartItem.getProductId().equals(productId)) {
-				cartItem.setQuantity(cartItem.getQuantity() + (qty == null ? 1 : qty));
+				long newQuantity = cartItem.getQuantity() + requested;
+				// số lượng trong giỏ cộng thêm không được vượt tồn kho
+				if (newQuantity > stock) {
+					throw new OutOfStockException();
+				}
+				cartItem.setQuantity(newQuantity);
 				cartItemRepository.update(cartItem);
 				return true;
 			}
 
+		}
+
+		if (requested > stock) {
+			throw new OutOfStockException();
 		}
 
 		CartItem cartItem = CartItem.builder()
@@ -104,6 +129,12 @@ public class CartService {
 	public boolean updateQuantity(Long userId, Long productId, Long quantity) {
 		if (userId == null || productId == null || quantity == null || quantity <= 0) {
 			return false;
+		}
+
+		Product product = productRepository.findById(productId);
+		long stock = product == null || product.getQuantity() == null ? 0L : product.getQuantity();
+		if (quantity > stock) {
+			throw new OutOfStockException();
 		}
 
 		return cartItemRepository.updateQuantityByUserAndProduct(userId, productId, quantity);

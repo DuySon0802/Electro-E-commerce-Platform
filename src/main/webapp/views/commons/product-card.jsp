@@ -152,7 +152,15 @@
             </div>
         </div>
         <div class="add-to-cart">
-            <button id="addToCartBtn" type="button" class="add-to-cart-btn" onclick="addToCart(${product.id}, 1)"><i class="fa fa-shopping-cart" ></i>Thêm Vào Giỏ</button>
+            <c:choose>
+                <c:when test="${product.quantity != null && product.quantity > 0}">
+                    <button id="addToCartBtn" type="button" class="add-to-cart-btn" onclick="addToCart(${product.id}, 1)"><i class="fa fa-shopping-cart" ></i>Thêm Vào Giỏ</button>
+                </c:when>
+                <c:otherwise>
+                    <button type="button" class="add-to-cart-btn out-of-stock-btn" disabled
+                            style="opacity:.6;cursor:not-allowed;background:#999;border-color:#999;"><i class="fa fa-ban"></i> Hết hàng</button>
+                </c:otherwise>
+            </c:choose>
         </div>
     </div>
 </div>

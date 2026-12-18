@@ -113,6 +113,7 @@ public class CheckoutController extends HttpServlet {
 		return switch (result == null ? OrderService.CheckoutStatus.FAILED : result.status()) {
 			case EMPTY_CART -> "Giỏ hàng đang trống. Vui lòng thêm sản phẩm trước khi đặt hàng.";
 			case INVALID_INPUT -> "Vui lòng nhập đầy đủ thông tin giao hàng và chọn phương thức thanh toán.";
+			case OUT_OF_STOCK -> "Sản phẩm đã hết hàng";
 			case PAYMENT_FAILED, PAYMENT_DECLINED ->
 				"Thanh toán không thành công. Vui lòng chọn phương thức khác hoặc thử lại.";
 			case PAYMENT_REQUIRES_RETRY -> "Thanh toán cần thử lại. Vui lòng kiểm tra thông tin và xác nhận lại.";

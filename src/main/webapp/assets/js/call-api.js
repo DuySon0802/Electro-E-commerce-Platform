@@ -230,6 +230,10 @@
                     });
                     return;
                 }
+                if (res.status === 409) {
+                    alert((res.responseJSON && res.responseJSON.error) ? res.responseJSON.error : "Sản phẩm đã hết hàng");
+                    return;
+                }
                 alert("Lỗi xảy ra khi thêm sản phẩm");
                 console.error("Failed to add product to cart");
             }
