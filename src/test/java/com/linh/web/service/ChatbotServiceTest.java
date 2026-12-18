@@ -42,7 +42,7 @@ class ChatbotServiceTest {
 
     @Test
     void chatShouldRejectOutOfScopeWithoutQueryingDatabase() throws Exception {
-        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble()))
+        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble(), any()))
                 .thenReturn("""
                         {
                           "inScope": false,
@@ -64,12 +64,12 @@ class ChatbotServiceTest {
         assertEquals(ChatbotService.OUT_OF_SCOPE_REPLY, response.getReply());
         assertTrue(response.getProducts().isEmpty());
         verifyNoInteractions(productRepository);
-        verify(aiGateway, times(1)).generateJsonContent(anyString(), anyList(), anyDouble());
+        verify(aiGateway, times(1)).generateJsonContent(anyString(), anyList(), anyDouble(), any());
     }
 
     @Test
     void chatShouldReturnGreetingWhenOnlyGreeting() throws Exception {
-        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble()))
+        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble(), any()))
                 .thenReturn("""
                         {
                           "inScope": true,
@@ -95,7 +95,7 @@ class ChatbotServiceTest {
 
     @Test
     void chatShouldQueryDatabaseAndWhitelistProductIdsFromGemini() throws Exception {
-        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble()))
+        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble(), any()))
                 .thenReturn("""
                         {
                           "inScope": true,
@@ -173,7 +173,7 @@ class ChatbotServiceTest {
 
     @Test
     void chatShouldReturnNoProductFoundReplyWhenDbReturnsEmpty() throws Exception {
-        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble()))
+        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble(), any()))
                 .thenReturn("""
                         {
                           "inScope": true,
@@ -195,12 +195,12 @@ class ChatbotServiceTest {
 
         assertEquals(ChatbotService.NO_PRODUCT_FOUND_REPLY, response.getReply());
         assertTrue(response.getProducts().isEmpty());
-        verify(aiGateway, times(1)).generateJsonContent(anyString(), anyList(), anyDouble());
+        verify(aiGateway, times(1)).generateJsonContent(anyString(), anyList(), anyDouble(), any());
     }
 
     @Test
     void chatShouldReturnFriendlyMessageOnSqlException() throws Exception {
-        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble()))
+        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble(), any()))
                 .thenReturn("""
                         {
                           "inScope": true,
@@ -226,7 +226,7 @@ class ChatbotServiceTest {
 
     @Test
     void chatShouldReturnFriendlyMessageWhenGeminiFailsOrMissingKey() throws Exception {
-        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble()))
+        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble(), any()))
                 .thenThrow(new AIServiceException("Missing GEMINI_API_KEY configuration"));
 
         ChatbotResponse response = chatbotService.chat(ChatbotRequest.builder()
@@ -241,7 +241,7 @@ class ChatbotServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void chatShouldNormalizeAndLimitConversationHistory() throws Exception {
-        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble()))
+        when(aiGateway.generateJsonContent(anyString(), anyList(), anyDouble(), any()))
                 .thenReturn("""
                         {
                           "inScope": true,
@@ -268,7 +268,7 @@ class ChatbotServiceTest {
                 .build());
 
         ArgumentCaptor<List<GeminiContent>> contentsCaptor = ArgumentCaptor.forClass(List.class);
-        verify(aiGateway).generateJsonContent(anyString(), contentsCaptor.capture(), anyDouble());
+        verify(aiGateway).generateJsonContent(anyString(), contentsCaptor.capture(), anyDouble(), any());
         List<GeminiContent> sent = contentsCaptor.getValue();
         assertEquals(3, sent.size());
         assertEquals("user", sent.get(0).role());

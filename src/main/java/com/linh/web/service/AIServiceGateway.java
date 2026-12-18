@@ -47,6 +47,17 @@ public class AIServiceGateway {
     public String generateJsonContent(String systemInstruction,
             List<GeminiContent> contents,
             double temperature) throws AIServiceException {
+        return generateJsonContent(systemInstruction, contents, temperature, null);
+    }
+
+    /**
+     * @param responseSchema schema (OpenAPI subset của Gemini) để buộc model trả đúng cấu trúc JSON;
+     *                       null = chỉ yêu cầu application/json.
+     */
+    public String generateJsonContent(String systemInstruction,
+            List<GeminiContent> contents,
+            double temperature,
+            Map<String, Object> responseSchema) throws AIServiceException {
         String apiKey = resolveApiKey();
         String primaryModel = resolveModel();
 
@@ -67,9 +78,13 @@ public class AIServiceGateway {
             }
         }
         payload.put("contents", serializedContents);
-        payload.put("generationConfig", Map.of(
-                "temperature", temperature,
-                "responseMimeType", "application/json"));
+        Map<String, Object> generationConfig = new LinkedHashMap<>();
+        generationConfig.put("temperature", temperature);
+        generationConfig.put("responseMimeType", "application/json");
+        if (responseSchema != null && !responseSchema.isEmpty()) {
+            generationConfig.put("responseSchema", responseSchema);
+        }
+        payload.put("generationConfig", generationConfig);
 
         String requestBody;
         try {
