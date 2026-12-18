@@ -158,6 +158,8 @@
                                 <%-- Header --%>
                                 <div class="order-detail-header">
                                     <h3>Đơn hàng #${selectedOrder.id}</h3>
+                                    <p><i class="fa fa-user" style="color:#D10024;margin-right:4px;"></i>Người nhận: <strong>${fn:escapeXml(selectedOrder.recipientName)}</strong></p>
+                                    <p><i class="fa fa-phone" style="color:#D10024;margin-right:4px;"></i>Số điện thoại: <strong>${fn:escapeXml(selectedOrder.phone)}</strong></p>
                                     <p><i class="fa fa-map-marker" style="color:#D10024;margin-right:4px;"></i>${fn:escapeXml(selectedOrder.address)}</p>
                                 </div>
 
