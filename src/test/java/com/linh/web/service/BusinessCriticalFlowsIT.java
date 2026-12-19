@@ -224,6 +224,24 @@ class BusinessCriticalFlowsIT {
     }
 
     @Test
+    void checkoutShouldReturnOutOfStockWhenStockRunsOutWhileCreatingOrder() throws Exception {
+        OrderRepository orderRepository = mock(OrderRepository.class);
+        CartService cartService = mock(CartService.class);
+        OrderService orderService = orderService(orderRepository, cartService);
+
+        when(cartService.getCartItems(60L)).thenReturn(List.of(cartItem(9L, "Tai nghe", 500000D, 1L)));
+        when(orderRepository.create(any(Order.class), anyList()))
+                .thenThrow(new OrderRepository.InsufficientStockException(9L));
+
+        OrderService.CheckoutResult result = orderService.checkout(
+                60L, "Nguyen Van A", "0900000000", "Ha Noi", "COD", null);
+
+        assertEquals(OrderService.CheckoutStatus.OUT_OF_STOCK, result.status());
+        assertNull(result.order());
+        assertTrue(result.message().contains("Tai nghe"));
+    }
+
+    @Test
     void adminCompleteActionShouldMoveOrderToCompleted() throws Exception {
         OrderRepository orderRepository = mock(OrderRepository.class);
         OrderService orderService = orderService(orderRepository, mock(CartService.class));
@@ -267,6 +285,7 @@ class BusinessCriticalFlowsIT {
                         .id(productId)
                         .name(productName)
                         .price(price)
+                        .quantity(100L)
                         .build())
                 .quantity(quantity)
                 .build();

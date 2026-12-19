@@ -151,7 +151,19 @@ public class OrderService {
                 .transactionCode(blankToNull(paymentResult.transactionId()))
                 .build();
 
-        Order createdOrder = orderRepository.create(order, orderItems);
+        Order createdOrder;
+        try {
+            createdOrder = orderRepository.create(order, orderItems);
+        } catch (OrderRepository.InsufficientStockException e) {
+            // Có người khác vừa mua hết hàng giữa lúc kiểm tra và lúc tạo đơn: đơn không được lưu.
+            String productName = cartItems.stream()
+                    .filter(item -> e.getProductId().equals(item.getProduct().getId()))
+                    .map(item -> item.getProduct().getName())
+                    .findFirst()
+                    .orElse("");
+            return new CheckoutResult(CheckoutStatus.OUT_OF_STOCK, null,
+                    CartService.OUT_OF_STOCK_MESSAGE + (productName.isEmpty() ? "" : ": " + productName), null);
+        }
         if (createdOrder == null) {
             return new CheckoutResult(CheckoutStatus.FAILED, null);
         }

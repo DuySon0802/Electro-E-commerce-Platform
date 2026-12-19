@@ -14,10 +14,25 @@ import java.sql.Timestamp;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.StringJoiner;
 
 public class OrderRepository {
+
+	/** Ném ra khi không đủ tồn kho để trừ cho một sản phẩm lúc tạo đơn (toàn bộ giao dịch đã được rollback). */
+	public static class InsufficientStockException extends RuntimeException {
+		private final Long productId;
+
+		public InsufficientStockException(Long productId) {
+			super("Không đủ tồn kho cho sản phẩm id=" + productId);
+			this.productId = productId;
+		}
+
+		public Long getProductId() {
+			return productId;
+		}
+	}
 
 	public Order create(Order order, List<OrderItem> items) {
 		if (order == null || order.getUserId() == null || order.getUserId() <= 0 || items == null || items.isEmpty()) {
@@ -68,6 +83,21 @@ public class OrderRepository {
 				itemStatement.executeBatch();
 			}
 
+			// Trừ tồn kho trong cùng transaction. Điều kiện "quantity >= ?" giúp không bán vượt số lượng
+			// khi nhiều người đặt cùng lúc; sắp xếp theo product_id để tránh deadlock giữa các giao dịch.
+			List<OrderItem> stockItems = new ArrayList<>(items);
+			stockItems.sort(Comparator.comparing(OrderItem::getProductId));
+			try (PreparedStatement stockStatement = connection.prepareStatement(DECREASE_STOCK_SQL)) {
+				for (OrderItem item : stockItems) {
+					stockStatement.setLong(1, item.getQuantity());
+					stockStatement.setLong(2, item.getProductId());
+					stockStatement.setLong(3, item.getQuantity());
+					if (stockStatement.executeUpdate() == 0) {
+						throw new InsufficientStockException(item.getProductId());
+					}
+				}
+			}
+
 			try (PreparedStatement clearCartStatement = connection.prepareStatement(clearCartSql)) {
 				clearCartStatement.setLong(1, order.getUserId());
 				for (int i = 0; i < items.size(); i++) {
@@ -78,6 +108,9 @@ public class OrderRepository {
 
 			connection.commit();
 			return order;
+		} catch (InsufficientStockException e) {
+			rollback(connection);
+			throw e;
 		} catch (Exception e) {
 			rollback(connection);
 			e.printStackTrace();
@@ -86,6 +119,17 @@ public class OrderRepository {
 			close(connection);
 		}
 	}
+
+	private static final String DECREASE_STOCK_SQL =
+			"UPDATE products SET quantity = quantity - ? WHERE id = ? AND quantity >= ?";
+
+	// Gộp theo product_id trước khi cộng: UPDATE nhiều bảng của MySQL chỉ cập nhật mỗi dòng products một lần.
+	private static final String RESTORE_STOCK_SQL = """
+			UPDATE products p
+			JOIN (SELECT product_id, SUM(quantity) AS qty FROM order_items WHERE order_id = ? GROUP BY product_id) oi
+			  ON oi.product_id = p.id
+			SET p.quantity = p.quantity + oi.qty
+			""";
 
 	public List<Order> findByUserId(Long userId) {
 		if (userId == null || userId <= 0) {
@@ -304,6 +348,10 @@ public class OrderRepository {
 			return false;
 		}
 
+		if ("CANCELLED".equalsIgnoreCase(status.trim())) {
+			return cancelAndRestoreStock(orderId);
+		}
+
 		String sql = "UPDATE orders SET status = ? WHERE id = ?";
 		try (Connection connection = JDBCUtils.getConnection();
 				PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -313,6 +361,39 @@ public class OrderRepository {
 		} catch (Exception e) {
 			e.printStackTrace();
 			return false;
+		}
+	}
+
+	/** Hủy đơn và hoàn lại tồn kho trong một transaction; đơn đã hủy trước đó sẽ không được cộng kho lần nữa. */
+	private boolean cancelAndRestoreStock(Long orderId) {
+		String cancelSql = "UPDATE orders SET status = 'CANCELLED' WHERE id = ? AND status <> 'CANCELLED'";
+
+		Connection connection = null;
+		try {
+			connection = JDBCUtils.getConnection();
+			connection.setAutoCommit(false);
+
+			try (PreparedStatement cancelStatement = connection.prepareStatement(cancelSql)) {
+				cancelStatement.setLong(1, orderId);
+				if (cancelStatement.executeUpdate() == 0) {
+					connection.rollback();
+					return false;
+				}
+			}
+
+			try (PreparedStatement restoreStatement = connection.prepareStatement(RESTORE_STOCK_SQL)) {
+				restoreStatement.setLong(1, orderId);
+				restoreStatement.executeUpdate();
+			}
+
+			connection.commit();
+			return true;
+		} catch (Exception e) {
+			rollback(connection);
+			e.printStackTrace();
+			return false;
+		} finally {
+			close(connection);
 		}
 	}
 
