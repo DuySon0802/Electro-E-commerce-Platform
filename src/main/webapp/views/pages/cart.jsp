@@ -92,9 +92,12 @@
                                             <td class="text-center">
                                                 <div class="cart-qty-control">
                                                     <button type="button" class="cart-qty-btn cart-qty-down" aria-label="Giảm số lượng">-</button>
-                                                    <input type="number" class="cart-qty-input" min="1" value="${item.quantity}" data-saved-value="${item.quantity}">
+                                                    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off"
+                                                           class="cart-qty-input" value="${item.quantity}" data-saved-value="${item.quantity}"
+                                                           data-stock="${item.product.quantity}" aria-label="Số lượng">
                                                     <button type="button" class="cart-qty-btn cart-qty-up" aria-label="Tăng số lượng">+</button>
                                                 </div>
+                                                <div class="cart-qty-hint" role="alert" style="display:none;color:#D10024;font-size:12px;margin-top:4px;"></div>
                                             </td>
                                             <td class="text-right cart-line-total">
                                                 <strong>
@@ -221,6 +224,58 @@
     var orderProducts = null;
     var cartQuantitySyncs = {};
     var CART_QTY_SYNC_DELAY = 450;
+    var CART_QTY_MAX = 9999; // trần dự phòng khi không biết tồn kho
+
+    // Tồn kho tối đa của dòng giỏ hàng (data-stock); không có thì dùng trần dự phòng.
+    function getStockLimit(input) {
+        var stock = parseInt(input.getAttribute('data-stock'), 10);
+        return isNaN(stock) || stock < 1 ? CART_QTY_MAX : Math.min(stock, CART_QTY_MAX);
+    }
+
+    function showQuantityHint(input, message) {
+        var row = input.closest('.cart-row');
+        var hint = row ? row.querySelector('.cart-qty-hint') : null;
+        if (!hint) {
+            return;
+        }
+        if (hint.hideTimer) {
+            clearTimeout(hint.hideTimer);
+        }
+        if (!message) {
+            hint.style.display = 'none';
+            return;
+        }
+        hint.textContent = message;
+        hint.style.display = 'block';
+        hint.hideTimer = setTimeout(function () {
+            hint.style.display = 'none';
+        }, 3500);
+    }
+
+    // Làm sạch ô số lượng: chỉ giữ chữ số, bỏ số 0 đầu, giới hạn 1..tồn kho. Luôn trả về số nguyên an toàn.
+    // finalize=false (đang gõ): ô trống được giữ nguyên để người dùng gõ tiếp.
+    function normalizeQuantityInput(input, finalize) {
+        var stock = getStockLimit(input);
+        var digits = String(input.value).replace(/\D/g, '').replace(/^0+/, '');
+        var quantity;
+
+        if (digits === '') {
+            if (!finalize && String(input.value).trim() === '') {
+                return 1;
+            }
+            quantity = 1;
+        } else if (digits.length > 7 || Number(digits) > stock) {
+            quantity = stock;
+            showQuantityHint(input, 'Chỉ còn ' + stock + ' sản phẩm trong kho');
+        } else {
+            quantity = Number(digits);
+        }
+
+        if (input.value !== String(quantity)) {
+            input.value = String(quantity);
+        }
+        return quantity;
+    }
 
     function renderOrderSummary() {
         if (!orderProducts) {
@@ -241,7 +296,7 @@
                 const nameEl = row.querySelector('.cart-product-info h4 a');
                 const qtyInput = row.querySelector('.cart-qty-input');
                 const unitPrice = parseFloat(row.getAttribute('data-unit-price') || '0');
-                const qty = qtyInput ? (parseInt(qtyInput.value, 10) || 1) : 1;
+                const qty = qtyInput ? normalizeQuantityInput(qtyInput, false) : 1;
                 const name = nameEl ? nameEl.textContent.trim() : '';
 
                 if (!name) {
@@ -288,12 +343,7 @@
             var lineTotalCell = row.querySelector('.cart-line-total strong');
             var rowCheckbox = row.querySelector('.cart-item-check');
             var unitPrice = parseFloat(row.getAttribute('data-unit-price') || '0');
-            var quantity = parseInt(qtyInput.value, 10);
-
-            if (isNaN(quantity) || quantity < 1) {
-                quantity = 1;
-                qtyInput.value = '1';
-            }
+            var quantity = normalizeQuantityInput(qtyInput, false);
 
             var lineTotal = unitPrice * quantity;
 
@@ -364,12 +414,7 @@
     }
 
     function getNormalizedQuantity(input) {
-        var quantity = parseInt(input.value, 10);
-        if (isNaN(quantity) || quantity < 1) {
-            quantity = 1;
-        }
-        input.value = String(quantity);
-        return quantity;
+        return normalizeQuantityInput(input, true);
     }
 
     function setRowQuantitySaving(row, saving) {
@@ -458,12 +503,18 @@
         })
             .then(function (response) {
                 if (!response.ok) {
-                    throw new Error('Update cart quantity failed');
+                    // Lấy thông báo lỗi của server (vd: "Sản phẩm đã hết hàng") để hiện cho khách
+                    return response.json().catch(function () {
+                        return {};
+                    }).then(function (body) {
+                        throw new Error(body.error || 'Không thể cập nhật số lượng. Vui lòng thử lại.');
+                    });
                 }
                 input.setAttribute('data-saved-value', String(quantity));
                 sync.lastSentQuantity = quantity;
             })
-            .catch(function () {
+            .catch(function (error) {
+                showQuantityHint(input, error && error.message ? error.message : 'Không thể cập nhật số lượng.');
                 input.value = input.getAttribute('data-saved-value') || '1';
                 sync.lastSentQuantity = getNormalizedQuantity(input);
                 updateCartSummaryFromUI();
@@ -513,13 +564,16 @@
             }
 
             var input = row.querySelector('.cart-qty-input');
-            var current = parseInt(input.value, 10);
-            if (isNaN(current) || current < 1) {
-                current = 1;
-            }
+            var current = normalizeQuantityInput(input, true);
 
             if (target.classList.contains('cart-qty-up')) {
-                input.value = current + 1;
+                var stock = getStockLimit(input);
+                if (current >= stock) {
+                    showQuantityHint(input, 'Chỉ còn ' + stock + ' sản phẩm trong kho');
+                    input.value = stock;
+                } else {
+                    input.value = current + 1;
+                }
             } else {
                 input.value = Math.max(1, current - 1);
             }
@@ -554,8 +608,22 @@
             });
         });
 
+        // Rời khỏi ô số lượng (hoặc bấm Enter): ô trống/không hợp lệ được đưa về số hợp lệ
+        page.addEventListener('focusout', function (event) {
+            if (event.target.classList.contains('cart-qty-input')) {
+                normalizeQuantityInput(event.target, true);
+                updateCartSummaryFromUI();
+                renderOrderSummary();
+                scheduleCartQuantitySync(event.target.closest('.cart-row'));
+            }
+        });
+
         page.addEventListener('input', function (event) {
             if (event.target.classList.contains('cart-qty-input')) {
+                // Đang xóa ô để gõ số mới: chờ gõ xong (focusout) mới chuẩn hóa và lưu
+                if (String(event.target.value).trim() === '') {
+                    return;
+                }
                 updateCartSummaryFromUI();
                 renderOrderSummary();
                 scheduleCartQuantitySync(event.target.closest('.cart-row'));

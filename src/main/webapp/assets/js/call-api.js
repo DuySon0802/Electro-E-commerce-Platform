@@ -210,7 +210,12 @@
 
     // expose ra ngoài nếu cần
     window.addToCart = function(productId, quantity) {
-
+        // Số lượng gửi lên luôn là số nguyên 1..9999 (tránh NaN hoặc số quá lớn); server vẫn kiểm tra tồn kho
+        quantity = parseInt(quantity, 10);
+        if (isNaN(quantity) || quantity < 1) {
+            quantity = 1;
+        }
+        quantity = Math.min(quantity, 9999);
 
         $.ajax({
             url: `api/carts/` + productId + `?qty=${quantity}`,

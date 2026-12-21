@@ -162,7 +162,7 @@
                             Qty
                             <div class="input-number">
                                 <!-- Gán ID động chứa mã sản phẩm -->
-                                <input type="number" id="qty-${product.id}" value="1">
+                                <input type="number" id="qty-${product.id}" value="1" min="1" max="${product.quantity}">
                                 <span class="qty-up">+</span>
                                 <span class="qty-down">-</span>
                             </div>
@@ -181,6 +181,22 @@
                                 </button>
                             </c:otherwise>
                         </c:choose>
+                        <script>
+                            // Giới hạn ô số lượng: chỉ chữ số, từ 1 đến tồn kho (không để gõ/bấm + vượt quá)
+                            window.addEventListener('load', function () {
+                                var input = document.getElementById('qty-${product.id}');
+                                var stock = ${product.quantity != null ? product.quantity : 0};
+                                if (!input || stock < 1) {
+                                    return;
+                                }
+                                function clamp() {
+                                    var digits = String(input.value).replace(/\D/g, '').replace(/^0+/, '');
+                                    var qty = digits === '' ? 1 : (digits.length > 7 ? stock : Number(digits));
+                                    input.value = Math.min(Math.max(qty, 1), stock);
+                                }
+                                $(input).on('change blur', clamp);
+                            });
+                        </script>
                     </div>
 
                     <c:set var="isWishlisted" value="false"/>
