@@ -9,6 +9,8 @@
 Dự án không chỉ dừng lại ở các tính năng bán hàng cơ bản mà còn tập trung giải quyết các bài toán về vận hành và luồng dữ liệu:
 
 *   **Tích hợp Trí tuệ nhân tạo (AI Chatbot):** Xây dựng luồng giao tiếp dữ liệu để tích hợp AI Chatbot, tự động phân tích ngữ cảnh và gợi ý sản phẩm phù hợp cho khách hàng.
+    *   `/chatbot` (khách hàng): tư vấn, so sánh sản phẩm, tra cứu đơn hàng của chính người đang đăng nhập.
+    *   `/admin/chatbot` (chỉ ADMIN, có `AdminChatbotFilter`): doanh thu, đơn chờ xử lý, hàng sắp hết, sản phẩm bán chạy, viết nháp mô tả sản phẩm.
 *   **Xử lý RESTful API & AJAX:** Áp dụng tư duy API cho các module thay đổi trạng thái liên tục (Quản lý giỏ hàng, Thêm sản phẩm yêu thích) giúp thao tác mượt mà không cần tải lại trang.
 *   **Hệ thống Phân quyền (RBAC):** Xây dựng cơ chế Role-Based Access Control chặt chẽ, tách biệt hoàn toàn luồng nghiệp vụ giữa Khách hàng (Storefront) và Quản trị viên (Admin Dashboard).
 *   **Xử lý Báo cáo Tự động (Data Export):** Phát triển module tự động trích xuất dữ liệu doanh thu và vòng đời đơn hàng ra các định dạng chuẩn doanh nghiệp (**Excel .xlsx** và **PDF**).

@@ -50,6 +50,56 @@ class ChatbotSearchCompareLanguageTest {
         }
     }
 
+    // ---------------- Giá thay đổi giữa hai lượt hỏi ----------------
+
+    private static ChatbotProductItem priced(long id, String name, double finalPrice) {
+        ChatbotProductItem item = item(id, name, "RAM 16GB");
+        item.getCard().setFinalPrice(finalPrice);
+        return item;
+    }
+
+    private List<GeminiContent> askAgainAfterPriceChange(String message) throws Exception {
+        lastResponse = service.chat(ChatbotRequest.builder().message(message).history(List.of(
+                new ChatbotRequest.ChatMessage("user", "laptop V16 dưới 20 triệu"),
+                new ChatbotRequest.ChatMessage("assistant", "V16 A giá 18.990.000₫, V16 B giá 12 triệu"))).build());
+        ArgumentCaptor<List<GeminiContent>> contents = ArgumentCaptor.captor();
+        verify(gateway, times(2)).generateJsonContent(anyString(), contents.capture(), anyDouble(), any());
+        return contents.getAllValues().get(1);
+    }
+
+    private ChatbotResponse lastResponse;
+
+    @Test
+    void namedProductNowOverBudgetIsNotOfferedAnymore() throws Exception {
+        intentReturns("""
+                {"inScope":true,"intentType":"product_info","language":"vi","productNames":["V16 A","V16 B"],
+                 "keywords":[],"category":"LAPTOP","maxPrice":20000000}
+                """, "{\"reply\":\"V16 B còn trong tầm giá\",\"productIds\":[1,2]}");
+        when(repository.searchProducts(any())).thenReturn(
+                List.of(priced(1, "V16 A", 27_389_000)), List.of(priced(2, "V16 B", 12_149_500)));
+
+        List<GeminiContent> answerInput = askAgainAfterPriceChange("2 máy đó còn dưới 20 triệu không");
+
+        assertEquals(List.of(2L), lastResponse.getProducts().stream().map(ChatbotProductCardResponse::getId).toList());
+        String prompt = answerInput.get(answerInput.size() - 1).text();
+        assertTrue(prompt.contains("V16 A (giá hiện tại 27.389.000₫)"));
+        assertFalse(prompt.contains("- ID: 1 "));
+        assertEquals("V16 A giá [giá cũ], V16 B giá [giá cũ]", answerInput.get(1).text());
+    }
+
+    @Test
+    void generalSearchDoesNotSendOldAnswerToAi() throws Exception {
+        intentReturns("""
+                {"inScope":true,"intentType":"search","language":"vi","productNames":[],
+                 "keywords":[],"category":"LAPTOP","maxPrice":20000000}
+                """, "{\"reply\":\"Có V16 B\",\"productIds\":[2]}");
+        when(repository.searchProducts(any())).thenReturn(List.of(priced(2, "V16 B", 12_149_500)));
+
+        List<GeminiContent> answerInput = askAgainAfterPriceChange("laptop dưới 20 triệu");
+
+        assertTrue(answerInput.stream().noneMatch(c -> c.text().contains("V16 A")));
+    }
+
     // ---------------- Tìm kiếm ----------------
 
     @Test

@@ -28,16 +28,29 @@ public class AuthFilter implements Filter {
 			return;
 		}
 
+		// Có filter riêng (AdminChatbotFilter) trả lỗi quyền dạng JSON thay vì trang HTML.
+		if (AdminChatbotFilter.PATH.equals(req.getServletPath())) {
+			chain.doFilter(request, response);
+			return;
+		}
+
 		boolean isPublicPage = path.startsWith("/login") ||
 				path.startsWith("/register") ||
 				path.startsWith("/home") ||
 				path.startsWith("/shop") ||
 				path.startsWith("/products") ||
+				path.equals("/chatbot") ||
 				path.startsWith("/api/chatbot") ||
 				path.startsWith("/assets") ||
 				path.contains("403-page.jsp") ||
 				path.contains("404-page.jsp") ||
 				path.contains("500-page.jsp");
+
+		// Bắt trình duyệt hỏi lại server (ETag -> 304) trước khi dùng JS/CSS trong cache,
+		// nếu không sau khi cập nhật code người dùng vẫn chạy file cũ.
+		if (path.startsWith("/assets/") && (path.endsWith(".js") || path.endsWith(".css"))) {
+			res.setHeader("Cache-Control", "no-cache");
+		}
 
 		if (isPublicPage) {
 			chain.doFilter(request, response);

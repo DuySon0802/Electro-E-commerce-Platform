@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="assets/css/font-awesome.min.css">
 <script type="module" crossorigin src="./assets/js/admin.js"></script>
 <link rel="stylesheet" crossorigin href="./assets/css/admin.css">
+<link rel="stylesheet" href="assets/css/chatbot.css?v=20261222">
+<link rel="stylesheet" href="assets/css/admin-chatbot.css?v=20261222">
 
 
 <![endif]-->

@@ -16,4 +16,6 @@ import java.util.List;
 public class ChatbotResponse {
     private String reply;
     private List<ChatbotProductCardResponse> products;
+    private List<ChatbotOrderResponse> orders;
+    private List<ChatbotLinkResponse> links;
 }

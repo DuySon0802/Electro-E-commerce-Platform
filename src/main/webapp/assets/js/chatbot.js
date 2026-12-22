@@ -1,17 +1,26 @@
 (function () {
     "use strict";
 
-    var STORAGE_KEY = "electro_chatbot_history_v1";
     var OPEN_STATE_KEY = "electro_chatbot_open_v1";
     var MAX_STORED_MESSAGES = 30;
     var MAX_HISTORY_FOR_API = 8;
     var MAX_MESSAGE_LENGTH = 500;
     var FALLBACK_IMAGE = "assets/img/fallback_product_img.jpg";
-    var WELCOME_MESSAGE = "Xin chào! Mình là trợ lý AI của Electro. Bạn đang tìm điện thoại, laptop, máy tính bảng hay phụ kiện trong tầm giá nào để mình tư vấn nhanh nhé?";
+    var WELCOME_MESSAGE = "Xin chào! Mình là trợ lý AI của Electro. Bạn đang tìm điện thoại, laptop, máy tính bảng hay phụ kiện trong tầm giá nào? Mình cũng có thể tra đơn hàng giúp bạn.";
+
+    var ORDERS_HIDDEN_MESSAGE = "Thông tin đơn hàng của lần xem trước không được lưu lại. Bạn hỏi lại \"Đơn hàng của tôi\" để xem mới nhất nhé!";
 
     var root = document.getElementById("electro-chatbot");
     if (!root) {
         return;
+    }
+
+    // Tách hội thoại theo tài khoản để người đăng nhập sau trên cùng máy không thấy nội dung của người trước.
+    var STORAGE_KEY = "electro_chatbot_history_v2_" + (root.getAttribute("data-user-id") || "guest");
+    try {
+        localStorage.removeItem("electro_chatbot_history_v1");
+    } catch (e) {
+        // Ignore storage errors
     }
 
     var toggleBtn = document.getElementById("electro-chatbot-toggle");
@@ -24,7 +33,7 @@
     var inputEl = document.getElementById("electro-chatbot-input");
     var sendBtn = document.getElementById("electro-chatbot-send");
 
-    var apiUrl = root.getAttribute("data-api-url") || "api/chatbot";
+    var apiUrl = root.getAttribute("data-api-url") || "chatbot";
     var conversation = [];
     var isSending = false;
 
@@ -51,7 +60,7 @@
 
     function loadConversation() {
         try {
-            var raw = localStorage.getItem(STORAGE_KEY);
+            var raw = sessionStorage.getItem(STORAGE_KEY) || localStorage.getItem(STORAGE_KEY);
             if (!raw) {
                 return createDefaultConversation();
             }
@@ -73,8 +82,19 @@
 
     function saveConversation() {
         try {
-            var trimmed = conversation.slice(-MAX_STORED_MESSAGES);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+            var recent = conversation.slice(-MAX_STORED_MESSAGES);
+            // Trong tab này giữ đủ để chuyển trang vẫn thấy đơn hàng; đóng tab là mất.
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(recent));
+            // Bản lưu lâu dài không chứa thông tin đơn hàng.
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(recent.map(function (item) {
+                var hasOrders = Array.isArray(item.orders) && item.orders.length > 0;
+                return {
+                    role: item.role,
+                    content: hasOrders ? ORDERS_HIDDEN_MESSAGE : item.content,
+                    products: item.products,
+                    links: item.links
+                };
+            })));
         } catch (e) {
             // Ignore storage quota errors
         }
@@ -167,6 +187,52 @@
         return card;
     }
 
+    function buildOrderCard(order) {
+        var card = document.createElement("div");
+        card.className = "electro-chatbot-order-card";
+
+        var head = document.createElement("div");
+        head.className = "electro-chatbot-order-head";
+        var idLink = document.createElement("a");
+        idLink.href = "orders?id=" + encodeURIComponent(String(order.id));
+        idLink.textContent = "#" + order.id;
+        var statusEl = document.createElement("span");
+        statusEl.className = "electro-chatbot-order-status is-" + String(order.status || "").toLowerCase();
+        statusEl.textContent = order.statusLabel || "";
+        head.appendChild(idLink);
+        head.appendChild(statusEl);
+
+        var itemsEl = document.createElement("div");
+        itemsEl.textContent = order.itemSummary || "";
+
+        var foot = document.createElement("div");
+        foot.className = "electro-chatbot-order-foot";
+        var dateEl = document.createElement("span");
+        dateEl.textContent = order.createdDate || "";
+        var totalEl = document.createElement("strong");
+        totalEl.textContent = formatVnd(order.totalPrice);
+        foot.appendChild(dateEl);
+        foot.appendChild(totalEl);
+
+        card.appendChild(head);
+        card.appendChild(itemsEl);
+        card.appendChild(foot);
+        return card;
+    }
+
+    function buildLinks(links) {
+        var box = document.createElement("div");
+        box.className = "electro-chatbot-links";
+        links.forEach(function (item) {
+            var link = document.createElement("a");
+            link.className = "electro-chatbot-detail-btn";
+            link.href = sanitizeUrl(item.url, "home");
+            link.textContent = item.label;
+            box.appendChild(link);
+        });
+        return box;
+    }
+
     function appendMessageElement(entry) {
         var wrapper = document.createElement("div");
         wrapper.className = "electro-chatbot-msg " + (entry.role === "user" ? "is-user" : "is-assistant");
@@ -187,6 +253,18 @@
             if (productsBox.childNodes.length > 0) {
                 wrapper.appendChild(productsBox);
             }
+        }
+
+        if (Array.isArray(entry.orders) && entry.orders.length > 0) {
+            var ordersBox = document.createElement("div");
+            ordersBox.className = "electro-chatbot-products";
+            entry.orders.forEach(function (order) {
+                ordersBox.appendChild(buildOrderCard(order));
+            });
+            wrapper.appendChild(ordersBox);
+        }
+        if (Array.isArray(entry.links) && entry.links.length > 0) {
+            wrapper.appendChild(buildLinks(entry.links));
         }
 
         messagesEl.appendChild(wrapper);
@@ -298,7 +376,9 @@
                 var assistantEntry = {
                     role: "assistant",
                     content: replyText,
-                    products: products
+                    products: products,
+                    orders: result.ok ? result.data.orders : null,
+                    links: result.ok ? result.data.links : null
                 };
                 conversation.push(assistantEntry);
                 saveConversation();

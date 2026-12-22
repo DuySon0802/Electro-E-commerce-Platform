@@ -20,6 +20,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 class ChatbotAPITest {
@@ -55,7 +56,7 @@ class ChatbotAPITest {
 
         when(request.getReader()).thenReturn(new BufferedReader(new StringReader(jsonBody)));
         when(response.getWriter()).thenReturn(new PrintWriter(bodyWriter));
-        when(chatbotService.chat(any(ChatbotRequest.class))).thenReturn(ChatbotResponse.builder()
+        when(chatbotService.chat(any(ChatbotRequest.class), isNull())).thenReturn(ChatbotResponse.builder()
                 .reply("Dưới đây là laptop phù hợp cho bạn.")
                 .products(List.of(ChatbotProductCardResponse.builder()
                         .id(7L)

@@ -25,6 +25,12 @@
         position: relative;
     }
 
+    .product .product-img > a {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
     .product .product-img img {
         width: 100%;
         height: 100%;
@@ -77,7 +83,9 @@
 <div class="product-link">
     <div class="product">
         <div class="product-img">
-            <img src="${not empty product.imageUrl ? product.imageUrl[0] : fallbackProductImage}" alt="${product.name}">
+            <a href="${pageContext.request.contextPath}/products?id=${product.id}" title="${product.name}">
+                <img src="${not empty product.imageUrl ? product.imageUrl[0] : fallbackProductImage}" alt="${product.name}">
+            </a>
             <div class="product-label">
                 <c:if test="${product.promotion != null && product.promotion > 0}">
                     <span class="sale">-<c:out value="${product.promotion}"/>%</span>

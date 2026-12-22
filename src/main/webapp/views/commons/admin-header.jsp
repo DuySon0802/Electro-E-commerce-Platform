@@ -311,3 +311,4 @@
         }, true);
     })();
 </script>
+<%@ include file="admin-chatbot-widget.jsp" %>

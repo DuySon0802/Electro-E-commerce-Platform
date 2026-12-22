@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<div id="electro-chatbot" class="electro-chatbot" data-api-url="${pageContext.request.contextPath}/api/chatbot">
+<div id="electro-chatbot" class="electro-chatbot" data-api-url="${pageContext.request.contextPath}/chatbot"
+     data-user-id="${sessionScope.account.id}">
     <button type="button"
             id="electro-chatbot-toggle"
             class="electro-chatbot-toggle"
@@ -50,6 +51,7 @@
             <button type="button" class="electro-chatbot-chip" data-prompt="Tư vấn laptop dưới 20 triệu">Laptop dưới 20tr</button>
             <button type="button" class="electro-chatbot-chip" data-prompt="Điện thoại nào đang giảm giá?">Điện thoại giảm giá</button>
             <button type="button" class="electro-chatbot-chip" data-prompt="Gợi ý phụ kiện nổi bật">Phụ kiện nổi bật</button>
+            <button type="button" class="electro-chatbot-chip" data-prompt="Đơn hàng của tôi">Đơn hàng của tôi</button>
         </div>
 
         <form id="electro-chatbot-form" class="electro-chatbot-form" autocomplete="off">
@@ -57,7 +59,7 @@
                    id="electro-chatbot-input"
                    class="electro-chatbot-input"
                    maxlength="500"
-                   placeholder="Hỏi về điện thoại, laptop, giá bán..."
+                   placeholder="Hỏi về sản phẩm, giá bán, đơn hàng..."
                    aria-label="Nhập câu hỏi cho trợ lý AI"/>
             <button type="submit"
                     id="electro-chatbot-send"

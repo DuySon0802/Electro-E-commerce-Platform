@@ -11,8 +11,9 @@ import java.util.Properties;
 
 public class JDBCUtils {
 
+    // serverTimezone phải trùng múi giờ của MySQL server (giờ Việt Nam); để UTC thì mọi thời gian đọc ra bị lệch 7 giờ.
     private static final String DEFAULT_DB_URL =
-            "jdbc:mysql://localhost:3306/cellphoneS?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
+            "jdbc:mysql://localhost:3306/cellphoneS?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh";
     private static final String DEFAULT_DB_USER = "root";
 
     private static final String DB_URL = getConfig("DB_URL", DEFAULT_DB_URL);
