@@ -1,8 +1,10 @@
 package com.linh.web.controller;
 
 import com.linh.web.dto.response.UserResponse;
+import com.linh.web.model.Role;
 import com.linh.web.service.AuthService;
 import com.linh.web.service.CartService;
+import com.linh.web.service.OrderService;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +32,7 @@ class LoginControllerTest {
         cartService = mock(CartService.class);
         setField(controller, "authService", authService);
         setField(controller, "cartService", cartService);
+        setField(controller, "orderService", mock(OrderService.class));
     }
 
     @Test
@@ -72,6 +75,37 @@ class LoginControllerTest {
         verify(session).setAttribute("account", userResponse);
         verify(response).addCookie(any());
         verify(response).sendRedirect("home");
+    }
+
+    @Test
+    void adminGoesToDashboardAfterLogin() throws ServletException, IOException {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+
+        when(request.getParameter("username")).thenReturn("boss");
+        when(request.getParameter("password")).thenReturn("Password@123");
+        when(authService.login("boss", "Password@123"))
+                .thenReturn(UserResponse.builder().id(2L).username("boss").role(Role.ADMIN).build());
+        when(request.getSession(true)).thenReturn(mock(HttpSession.class));
+
+        controller.doPost(request, response);
+
+        verify(response).sendRedirect("admin");
+    }
+
+    @Test
+    void loginPageSendsSignedInUserToTheirOwnPage() throws ServletException, IOException {
+        for (Role role : Role.values()) {
+            HttpServletRequest request = mock(HttpServletRequest.class);
+            HttpServletResponse response = mock(HttpServletResponse.class);
+            HttpSession session = mock(HttpSession.class);
+            when(request.getSession(false)).thenReturn(session);
+            when(session.getAttribute("account")).thenReturn(UserResponse.builder().id(1L).role(role).build());
+
+            controller.doGet(request, response);
+
+            verify(response).sendRedirect(role == Role.ADMIN ? "admin" : "home");
+        }
     }
 
     private static void setField(Object target, String fieldName, Object value) throws Exception {

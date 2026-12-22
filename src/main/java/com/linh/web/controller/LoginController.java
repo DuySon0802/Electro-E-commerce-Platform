@@ -6,6 +6,7 @@ import java.util.List;
 import com.linh.web.dto.response.CartItemResponse;
 import com.linh.web.dto.response.UserResponse;
 import com.linh.web.model.Order;
+import com.linh.web.model.Role;
 import com.linh.web.service.AuthService;
 import com.linh.web.service.CartService;
 import com.linh.web.service.OrderService;
@@ -36,8 +37,8 @@ public class LoginController extends HttpServlet {
 	@Override
 	public void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
 		HttpSession session = request.getSession(false);
-		if (session != null && session.getAttribute("account") != null) {
-			response.sendRedirect("home");
+		if (session != null && session.getAttribute("account") instanceof UserResponse account) {
+			response.sendRedirect(landingPage(account));
 			return;
 		}
 
@@ -84,7 +85,12 @@ public class LoginController extends HttpServlet {
 
 		writeRememberCookie(response, username.trim(), rememberMe, request.isSecure(), request.getContextPath());
 
-		response.sendRedirect("home");
+		response.sendRedirect(landingPage(res));
+	}
+
+	/** Trang mở ra sau khi đăng nhập: admin vào thẳng dashboard, khách hàng vào trang chủ. */
+	private static String landingPage(UserResponse account) {
+		return account.getRole() == Role.ADMIN ? "admin" : "home";
 	}
 
 	private OrderService getOrderService() {
